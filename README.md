@@ -10,28 +10,28 @@ Previsão da inflação mensal (IPCA) a partir de séries do Banco Central (SGS)
 4. **Modelos de ML e ablação** (`notebooks/03_modelos_ml_backtest.ipynb`)
 5. **App** (`app.py`)
 
-## Resultados até agora (backtest jan/2015 a set/2026)
+## Resultados até agora (backtest jan/2015 a out/2026)
 
-Janela expansiva com 141 origens; em cada uma o modelo treina com todo o passado e prevê 1 a 6 meses à frente.
+Janela expansiva com 142 origens; em cada uma o modelo treina com todo o passado e prevê 1 a 6 meses à frente.
 MAE em pontos percentuais:
 
 | Modelo | 1 mês | 3 meses | 6 meses |
 |---|---|---|---|
-| Ingênuo (repete o último valor) | 0,293 | 0,389 | 0,411 |
-| Ingênuo sazonal | 0,382 | 0,379 | 0,382 |
+| Ingênuo (repete o último valor) | 0,296 | 0,387 | 0,412 |
+| Ingênuo sazonal | 0,380 | 0,377 | 0,380 |
 | Média histórica | 0,315 | 0,310 | 0,308 |
-| ETS(A,N,A) | 0,263 | 0,314 | 0,321 |
-| **SARIMA(1,0,0)(1,0,0)₁₂** | **0,257** | **0,285** | **0,300** |
-| SARIMAX (+ Selic e câmbio) | 0,257 | 0,290 | 0,304 |
+| ETS(A,N,A) | 0,264 | 0,313 | 0,322 |
+| **SARIMA(1,0,0)(1,0,0)₁₂** | **0,258** | **0,285** | **0,300** |
+| SARIMAX (+ Selic e câmbio) | 0,259 | 0,289 | 0,304 |
 
-- O SARIMA bate o ingênuo em todos os horizontes (−12% em 1 mês, −27% em 3 e 6; Diebold-Mariano p < 0,01).
+- O SARIMA bate o ingênuo em todos os horizontes (−13% em 1 mês, −26% em 3 e −27% em 6; Diebold-Mariano p < 0,01).
 - Em 3 e 6 meses, o baseline mais difícil é a média histórica: o SARIMA a bate em 3 meses (−8%, p = 0,02), mas
-  não em 6 (−2%, p = 0,40).
+  não em 6 (−2,5%, p = 0,38).
 - Selic e câmbio, defasados em 6 meses para não haver vazamento, não melhoraram o SARIMA.
 
 ## Principais achados da análise exploratória
 
-- O IPCA mensal é **estacionário** e tem **memória curta** (autocorrelação de 0,54 em 1 mês, 0,14 em 3), com
+- O IPCA mensal é **estacionário** e tem **memória curta** (autocorrelação de 0,54 em 1 mês, 0,15 em 3), com
   sazonalidade moderada: mais alto de dezembro a março, mais baixo de junho a agosto.
 - Selic e câmbio em nível não são estacionários; entram nos modelos como diferença mensal e variação % mensal.
 - O câmbio tem correlação com o IPCA de 4 e 7 meses depois (repasse cambial); a Selic, nenhuma relevante. Sinais
@@ -65,9 +65,12 @@ Período: desde jan/2003, com o regime de metas de inflação já consolidado.
 
 ## Como rodar
 
+Requer Python 3.14 (fixado em `.python-version`). Com o [uv](https://docs.astral.sh/uv/), que baixa essa versão
+sozinho se ela não estiver instalada:
+
 ```bash
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
+uv venv .venv
+uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m src.coleta   # baixa do SGS e regrava data/raw/ (CSV + metadados)
 
 # executa um notebook e grava as saídas e as figuras
