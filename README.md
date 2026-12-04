@@ -2,6 +2,9 @@
 
 Previsão da inflação mensal (IPCA) a partir de séries do Banco Central (SGS).
 
+**App com os resultados:** [previsao-ipca.streamlit.app](https://previsao-ipca.streamlit.app/) — compare modelos,
+monte combinações e veja os modelos contra a expectativa do mercado.
+
 ## Etapas
 
 1. **Coleta** (`src/coleta.py`) — IPCA, Selic e câmbio mensais do SGS, desde 2003, e expectativas do mercado (Focus). ✅
