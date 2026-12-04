@@ -8,7 +8,7 @@ Previsão da inflação mensal (IPCA) a partir de séries do Banco Central (SGS)
 2. **Análise exploratória** (`notebooks/01_eda.ipynb`) ✅ — figuras em `reports/figures/`
 3. **Backtest, baselines e modelos clássicos** (`notebooks/02_baselines_classicos.ipynb`, `src/avaliacao.py`, `src/modelos.py`) ✅
 4. **Modelos de ML, ablação e comparação com o mercado** (`notebooks/03_modelos_ml_backtest.ipynb`) ✅
-5. **App** (`app.py`)
+5. **App** (`app.py`, páginas em `paginas/`) ✅ — resumo, comparação e combinação de modelos, ablação e modelos × mercado. Rodar com `.venv/bin/streamlit run app.py`; só lê os resultados de `data/processed/`, que o pipeline grava (inclusive a previsão dos próximos 6 meses).
 
 ## Resultados (backtest jan/2015 a out/2026)
 

@@ -1,0 +1,100 @@
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+from paginas.comum import (BASELINES, FOCUS, MODELOS, backtest, estilo, futuras, layout, mes, metadados, num,
+                           pct, series, tabela_metricas)
+from src.avaliacao import HORIZONTES, comparar_com
+
+previsoes = backtest()
+y = series()["ipca"]
+meta = metadados()
+
+st.title("Previsão do IPCA")
+st.markdown(
+    "**Dá para prever a inflação mensal de 1, 3 e 6 meses à frente com erro menor do que um modelo ingênuo? "
+    "E Selic e câmbio ajudam?**"
+)
+st.caption(
+    f"Dados do Banco Central (SGS e pesquisa Focus) até {mes(y.index[-1])}, baixados em "
+    f"{pd.Timestamp(meta['data_download']):%d/%m/%Y}. Backtest com janela expansiva: em cada mês de "
+    f"{mes(previsoes['origem'].min())} a {mes(previsoes['origem'].max())}, cada modelo é treinado só com o "
+    f"passado e prevê os 6 meses seguintes — {previsoes['origem'].nunique()} rodadas por modelo."
+)
+
+# ── Números principais ───────────────────────────────────────────────────────
+modelos_proprios = [m for m in MODELOS if m != FOCUS]
+mae = tabela_metricas(previsoes, modelos_proprios)
+st.subheader("Melhor modelo em cada horizonte")
+colunas = st.columns(len(HORIZONTES))
+for coluna, h in zip(colunas, HORIZONTES):
+    melhor = mae[h].idxmin()
+    relativo = mae.loc[melhor, h] / mae.loc["Ingênuo", h] - 1
+    coluna.metric(f"{h} {'mês' if h == 1 else 'meses'} à frente — {melhor}",
+                  f"{num(mae.loc[melhor, h])} p.p.", f"{pct(relativo).replace('−', '-')} vs. ingênuo", delta_color="inverse",  # hífen: o st.metric só reconhece "-" como negativo
+                  help="Erro médio absoluto (MAE) em pontos percentuais de IPCA mensal.")
+
+melhor_geral = mae.mean(axis=1).idxmin()
+vs_ingenuo = comparar_com(previsoes[previsoes["modelo"].isin(["Ingênuo", melhor_geral])], "Ingênuo")
+mae_media = mae.loc["Média histórica"]
+vs_focus = comparar_com(previsoes[previsoes["modelo"].isin([FOCUS, melhor_geral])], FOCUS)
+mae_focus = tabela_metricas(previsoes, [FOCUS]).loc[FOCUS]
+
+ablacao = pd.concat([
+    comparar_com(previsoes[previsoes["modelo"].isin([com, sem])], sem, horizontes=range(1, 7)).loc[com]
+    for com, sem in [("Ridge + macro", "Ridge"), ("LightGBM + macro", "LightGBM")]
+])
+ganho = 1 - ablacao["MAE relativo"]
+significativos = (ablacao["p-valor DM"] < 0.05).sum()
+
+st.subheader("Respostas")
+st.markdown(f"""
+- **Dá para bater o ingênuo? Sim.** O melhor modelo no geral, **{melhor_geral}**, erra
+  {pct(vs_ingenuo.loc[(melhor_geral, 1), 'MAE relativo'] - 1)}, {pct(vs_ingenuo.loc[(melhor_geral, 3), 'MAE relativo'] - 1)}
+  e {pct(vs_ingenuo.loc[(melhor_geral, 6), 'MAE relativo'] - 1)} em relação a repetir o último IPCA (1, 3 e 6 meses).
+  Contra a média histórica, o baseline mais difícil em 3 e 6 meses, a vantagem é pequena
+  ({num(mae.loc[melhor_geral, 6])} contra {num(mae_media[6])} p.p. em 6 meses).
+- **Selic e câmbio ajudam? Pouco.** Nos modelos de ML (Ridge e LightGBM) reduzem o erro em {(ganho > 0).sum()} de
+  {len(ganho)} horizontes, em no máximo {num(ganho.max() * 100, 1)}%, e a diferença é estatisticamente significativa
+  em {significativos} deles. Veja a página *Selic e câmbio ajudam?*.
+- **E contra o mercado?** A mediana do Focus erra bem menos em 1 mês ({num(mae_focus[1])} p.p.), porque a pesquisa
+  sai quando metade do mês previsto já passou. De 3 a 6 meses, o {melhor_geral} fica praticamente empatado com ele
+  ({num(mae.loc[melhor_geral, 6])} contra {num(mae_focus[6])} p.p. em 6 meses). Veja *Modelos × mercado*.
+""")
+
+# ── Próximos meses ───────────────────────────────────────────────────────────
+st.subheader("Previsão para os próximos 6 meses")
+futuro = futuras()
+origem = futuro["origem"].max()
+disponiveis = [m for m in MODELOS if m in set(futuro["modelo"]) and m not in BASELINES]
+escolhidos = st.multiselect("Modelos", disponiveis, default=[m for m in ["SARIMA", "Ridge + macro", FOCUS]
+                                                            if m in disponiveis])
+
+historico = y.loc[origem - pd.DateOffset(months=23):origem]
+fig = go.Figure()
+fig.add_scatter(x=historico.index, y=historico.values, name="IPCA observado", mode="lines+markers",
+                line={"color": "#0b0b0b", "width": 2}, marker={"size": 5}, hovertemplate="%{y:.2f}%")
+for nome in escolhidos:
+    serie = futuro[futuro["modelo"] == nome].set_index("alvo")["previsto"]
+    serie = pd.concat([historico.iloc[-1:], serie])  # liga a previsão ao último valor observado
+    e = estilo(nome)
+    fig.add_scatter(x=serie.index, y=serie.values, name=nome, mode="lines+markers",
+                    line={"color": e["cor"], "dash": e["traco"], "width": 2.5},
+                    marker={"symbol": e["marcador"], "size": 9}, hovertemplate="%{y:.2f}%")
+fig.add_vline(x=origem, line={"color": "#a3a29d", "dash": "dot", "width": 1})
+fig.add_hline(y=0, line={"color": "#a3a29d", "width": 0.8})
+st.plotly_chart(layout(fig, f"IPCA mensal: últimos 24 meses e previsão a partir de {mes(origem)}",
+                       eixo_y="% ao mês"), width="stretch")
+
+if escolhidos:
+    tabela = (futuro[futuro["modelo"].isin(escolhidos)]
+              .pivot_table(index="modelo", columns="alvo", values="previsto").loc[escolhidos])
+    acumulado = ((1 + tabela / 100).prod(axis=1) - 1) * 100
+    tabela.columns = [mes(c) for c in tabela.columns]
+    tabela["acumulado"] = acumulado
+    st.dataframe(tabela.style.format(lambda v: num(v, 2) + "%"), width="stretch")
+    if FOCUS in escolhidos:
+        pesquisa = futuro.loc[futuro["modelo"] == FOCUS, "data_pesquisa"].iloc[0]
+        st.caption(f"Focus: mediana da pesquisa de {pd.Timestamp(pesquisa):%d/%m/%Y}, a última até o dia 15 do mês "
+                   "seguinte ao último IPCA conhecido (mesma regra do backtest).")
+st.caption("A previsão é ilustrativa: o resultado do projeto é o erro medido no backtest, nas outras páginas.")

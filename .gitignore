@@ -4,6 +4,5 @@ __pycache__/
 .ipynb_checkpoints/
 
 # data/raw/ é versionado (cópia congelada dos dados, para todos obterem os
-# mesmos números). data/processed/ é refeito a partir dele.
-data/processed/*
-!data/processed/.gitkeep
+# mesmos números). data/processed/ é refeito a partir dele pelo pipeline, mas
+# os CSVs também são versionados: o app publicado lê os resultados de lá.
