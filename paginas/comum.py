@@ -11,7 +11,8 @@ import streamlit as st
 
 from src.avaliacao import metricas
 from src.coleta import ARQUIVO_METADADOS, carregar_series
-from src.resultados import FOCUS, carregar_backtest, carregar_previsoes_futuras, combinar
+from src.ao_vivo import ARQUIVO_STATUS, carregar_registro, carregar_series_ao_vivo
+from src.resultados import FOCUS, carregar_backtest, combinar
 
 # Ordem de exibição e estilo. Cor = família do modelo; tracejado = com Selic e câmbio.
 MODELOS = ["Ingênuo", "Ingênuo sazonal", "Média histórica", "ETS(A,N,A)", "SARIMA", "SARIMAX (Selic + câmbio)",
@@ -36,9 +37,25 @@ def backtest() -> pd.DataFrame:
     return carregar_backtest()
 
 
-@st.cache_data
+@st.cache_data(ttl="1h")  # o registro ao vivo muda uma vez por mês, com o app no ar
+def registro() -> pd.DataFrame:
+    return carregar_registro()
+
+
+@st.cache_data(ttl="1h")
+def series_ao_vivo() -> pd.DataFrame:
+    return carregar_series_ao_vivo()
+
+
+@st.cache_data(ttl="1h")
+def status_ao_vivo() -> dict:
+    return json.loads(ARQUIVO_STATUS.read_text(encoding="utf-8"))
+
+
 def futuras() -> pd.DataFrame:
-    return carregar_previsoes_futuras()
+    """Previsões da origem mais recente do registro ao vivo."""
+    previsoes = registro()
+    return previsoes[previsoes["origem"] == previsoes["origem"].max()]
 
 
 @st.cache_data

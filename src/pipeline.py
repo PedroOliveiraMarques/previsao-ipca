@@ -1,9 +1,8 @@
 """Refaz o projeto inteiro com um comando: dados (opcional) → notebooks → figuras.
 
 Os notebooks são executados em ordem, no lugar, e gravam as saídas, as figuras
-de reports/figures/ e os resultados do backtest em data/processed/. No fim,
-todos os modelos preveem os próximos meses (data/processed/previsoes_futuras.csv),
-o que o app mostra na página de resumo. Sem
+de reports/figures/ e os resultados do backtest em data/processed/. As
+previsões ao vivo, mês a mês, ficam à parte: veja src/ao_vivo.py. Sem
 ``--baixar``, usa a cópia congelada de data/raw/ e os números saem idênticos.
 
 Uso:
@@ -17,7 +16,7 @@ import time
 import nbformat
 from nbclient import NotebookClient
 
-from src import coleta, resultados
+from src import coleta
 
 PASTA_NOTEBOOKS = coleta.RAIZ / "notebooks"
 NOTEBOOKS = ["01_eda", "02_baselines_classicos", "03_modelos_ml_backtest"]  # o 03 lê resultados do 02
@@ -51,11 +50,6 @@ def main(argv=None) -> None:
     for nome in [n for n in NOTEBOOKS if n in args.notebooks]:
         print(f"Executando {nome}...", flush=True)
         print(f"  ok em {executar_notebook(nome):.0f} s")
-    print("Prevendo os próximos meses com todos os modelos...", flush=True)
-    futuras = resultados.gerar_previsoes_futuras(coleta.carregar_series(), coleta.carregar_focus())
-    futuras.to_csv(resultados.ARQUIVO_FUTURO, index=False, date_format="%Y-%m-%d")
-    print(f"  {futuras['modelo'].nunique()} modelos, de {futuras['alvo'].min():%m/%Y} a "
-          f"{futuras['alvo'].max():%m/%Y} -> {resultados.ARQUIVO_FUTURO.relative_to(coleta.RAIZ)}")
 
 
 if __name__ == "__main__":

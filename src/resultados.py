@@ -1,5 +1,5 @@
 """Resultados prontos para consulta (app e notebooks): leitura, alinhamento,
-combinação de modelos e previsão dos próximos meses.
+combinação de modelos e previsão dos próximos meses (usada por src/ao_vivo.py).
 
 O app não treina nada no backtest: lê as previsões gravadas pelo pipeline em
 data/processed/. A única conta "nova" é a combinação de modelos, que é só a
@@ -16,7 +16,6 @@ from src.modelos import BASELINES, CLASSICOS, ML
 
 PROCESSADOS = RAIZ / "data" / "processed"
 ARQUIVOS_BACKTEST = ["backtest_classicos.csv", "backtest_ml.csv", "previsoes_focus.csv"]
-ARQUIVO_FUTURO = PROCESSADOS / "previsoes_futuras.csv"
 CHAVE = ["origem", "alvo", "h"]
 FOCUS = "Focus (mercado)"
 
@@ -62,7 +61,7 @@ def combinar(previsoes: pd.DataFrame, modelos, nome: str | None = None) -> pd.Da
     return combinada
 
 
-# ── Previsão para os próximos meses (gravada pelo pipeline) ──────────────────
+# ── Previsão para os próximos meses (registrada por src/ao_vivo.py) ──────────────────
 def _previsao_focus_futura(focus: pd.DataFrame, origem: pd.Timestamp, horizonte: int) -> pd.DataFrame:
     """Mesma regra do backtest: última pesquisa até o dia 15 do mês seguinte à
     origem (ou a mais recente, se esse dia ainda não chegou)."""
@@ -97,9 +96,3 @@ def gerar_previsoes_futuras(df: pd.DataFrame, focus: pd.DataFrame | None = None,
     if focus is not None:
         linhas.append(_previsao_focus_futura(focus, origem, horizonte))
     return pd.concat(linhas, ignore_index=True)
-
-
-def carregar_previsoes_futuras() -> pd.DataFrame:
-    if not ARQUIVO_FUTURO.exists():
-        raise FileNotFoundError(f"{ARQUIVO_FUTURO} não existe — rode `python -m src.pipeline` primeiro.")
-    return pd.read_csv(ARQUIVO_FUTURO, parse_dates=["origem", "alvo", "data_pesquisa"])

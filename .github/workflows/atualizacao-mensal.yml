@@ -1,0 +1,48 @@
+name: atualizacao-mensal
+
+# O IBGE divulga o IPCA entre os dias 8 e 12 do mês seguinte. A rotina roda
+# todo dia de 8 a 16, ao meio-dia de Brasília; só faz algo no primeiro dia em
+# que houver um mês novo (nos outros, `src.ao_vivo` diz "sem novidade").
+on:
+  schedule:
+    - cron: "0 15 8-16 * *"
+  workflow_dispatch:  # para rodar à mão pela aba Actions
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizacao-mensal
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Ambiente (Python de .python-version)
+        run: |
+          uv venv .venv
+          uv pip install --python .venv/bin/python -r requirements.txt
+      - name: Testes
+        run: .venv/bin/python -m pytest -q tests
+      - name: Baixar dados e registrar previsões
+        id: atualizar
+        run: |
+          mensagem=$(.venv/bin/python -m src.ao_vivo)
+          echo "$mensagem"
+          echo "mensagem=$mensagem" >> "$GITHUB_OUTPUT"
+      - name: Testes de novo (o registro novo continua válido?)
+        run: .venv/bin/python -m pytest -q tests/test_ao_vivo.py
+      - name: Commit e push
+        run: |
+          if git diff --quiet -- data/live && [ -z "$(git ls-files --others --exclude-standard data/live)" ]; then
+            echo "Nada novo para commitar."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/live
+          git commit -m "dados: previsões ao vivo — ${{ steps.atualizar.outputs.mensagem }}"
+          git push

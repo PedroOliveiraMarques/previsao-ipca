@@ -3,7 +3,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from paginas.comum import (BASELINES, FOCUS, MODELOS, backtest, estilo, futuras, layout, mes, metadados, num,
-                           pct, series, tabela_metricas)
+                           pct, series, series_ao_vivo, status_ao_vivo, tabela_metricas)
 from src.avaliacao import HORIZONTES, comparar_com
 
 previsoes = backtest()
@@ -65,12 +65,13 @@ st.markdown(f"""
 # ── Próximos meses ───────────────────────────────────────────────────────────
 st.subheader("Previsão para os próximos 6 meses")
 futuro = futuras()
+y_vivo = series_ao_vivo()["ipca"]
 origem = futuro["origem"].max()
 disponiveis = [m for m in MODELOS if m in set(futuro["modelo"]) and m not in BASELINES]
 escolhidos = st.multiselect("Modelos", disponiveis, default=[m for m in ["SARIMA", "Ridge + macro", FOCUS]
                                                             if m in disponiveis])
 
-historico = y.loc[origem - pd.DateOffset(months=23):origem]
+historico = y_vivo.loc[origem - pd.DateOffset(months=23):origem]
 fig = go.Figure()
 fig.add_scatter(x=historico.index, y=historico.values, name="IPCA observado", mode="lines+markers",
                 line={"color": "#0b0b0b", "width": 2}, marker={"size": 5}, hovertemplate="%{y:.2f}%")
@@ -97,4 +98,7 @@ if escolhidos:
         pesquisa = futuro.loc[futuro["modelo"] == FOCUS, "data_pesquisa"].iloc[0]
         st.caption(f"Focus: mediana da pesquisa de {pd.Timestamp(pesquisa):%d/%m/%Y}, a última até o dia 15 do mês "
                    "seguinte ao último IPCA conhecido (mesma regra do backtest).")
-st.caption("A previsão é ilustrativa: o resultado do projeto é o erro medido no backtest, nas outras páginas.")
+st.caption(f"Previsão registrada em {pd.Timestamp(futuro['registrado_em'].iloc[0]):%d/%m/%Y}, com o IPCA até "
+           f"{mes(origem)}; atualizada todo mês, sozinha, quando o IBGE divulga um IPCA novo (última verificação: "
+           f"{pd.Timestamp(status_ao_vivo()['ultima_atualizacao']):%d/%m/%Y}). O acerto das previsões passadas está "
+           "em *Previsões ao vivo*.")

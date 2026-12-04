@@ -2,8 +2,8 @@
 
     streamlit run app.py
 
-Só lê os resultados gravados pelo pipeline em data/processed/ (não treina
-modelos nem chama APIs); as páginas estão em paginas/.
+Só lê os resultados gravados pelo pipeline em data/processed/ e o registro ao
+vivo em data/live/ (não treina modelos nem chama APIs); as páginas estão em paginas/.
 """
 import streamlit as st
 
@@ -28,6 +28,7 @@ paginas = st.navigation([
     st.Page("paginas/comparar.py", title="Comparar modelos", icon=":material/compare_arrows:"),
     st.Page("paginas/macro.py", title="Selic e câmbio ajudam?", icon=":material/currency_exchange:"),
     st.Page("paginas/mercado.py", title="Modelos × mercado", icon=":material/groups:"),
+    st.Page("paginas/ao_vivo.py", title="Previsões ao vivo", icon=":material/sensors:"),
 ])
 st.sidebar.caption(
     "Projeto de portfólio: previsão do IPCA mensal com dados públicos do Banco Central. "
