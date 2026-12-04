@@ -4,13 +4,13 @@ Previsão da inflação mensal (IPCA) a partir de séries do Banco Central (SGS)
 
 ## Etapas
 
-1. **Coleta** (`src/coleta.py`) — IPCA, Selic e câmbio mensais do SGS, desde 2003. ✅
+1. **Coleta** (`src/coleta.py`) — IPCA, Selic e câmbio mensais do SGS, desde 2003, e expectativas do mercado (Focus). ✅
 2. **Análise exploratória** (`notebooks/01_eda.ipynb`) ✅ — figuras em `reports/figures/`
 3. **Backtest, baselines e modelos clássicos** (`notebooks/02_baselines_classicos.ipynb`, `src/avaliacao.py`, `src/modelos.py`) ✅
-4. **Modelos de ML e ablação** (`notebooks/03_modelos_ml_backtest.ipynb`)
+4. **Modelos de ML, ablação e comparação com o mercado** (`notebooks/03_modelos_ml_backtest.ipynb`) ✅
 5. **App** (`app.py`)
 
-## Resultados até agora (backtest jan/2015 a out/2026)
+## Resultados (backtest jan/2015 a out/2026)
 
 Janela expansiva com 142 origens; em cada uma o modelo treina com todo o passado e prevê 1 a 6 meses à frente.
 MAE em pontos percentuais:
@@ -23,11 +23,21 @@ MAE em pontos percentuais:
 | ETS(A,N,A) | 0,264 | 0,313 | 0,322 |
 | **SARIMA(1,0,0)(1,0,0)₁₂** | **0,258** | **0,285** | **0,300** |
 | SARIMAX (+ Selic e câmbio) | 0,259 | 0,289 | 0,304 |
+| Ridge (defasagens do IPCA + mês) | 0,260 | 0,286 | 0,296 |
+| **Ridge + Selic e câmbio** | **0,256** | **0,281** | **0,291** |
+| LightGBM | 0,267 | 0,306 | 0,314 |
+| LightGBM + Selic e câmbio | 0,261 | 0,304 | 0,309 |
+| *Focus — mediana do mercado (referência)* | *0,144* | *0,272* | *0,290* |
 
 - O SARIMA bate o ingênuo em todos os horizontes (−13% em 1 mês, −26% em 3 e −27% em 6; Diebold-Mariano p < 0,01).
 - Em 3 e 6 meses, o baseline mais difícil é a média histórica: o SARIMA a bate em 3 meses (−8%, p = 0,02), mas
   não em 6 (−2,5%, p = 0,38).
 - Selic e câmbio, defasados em 6 meses para não haver vazamento, não melhoraram o SARIMA.
+- O **Ridge + Selic e câmbio** tem o menor erro em todos os horizontes, mas empata com o SARIMA (diferenças de 1 a 3%,
+  p ≥ 0,29). O LightGBM, com os mesmos atributos, erra mais que o Ridge: a não linearidade não ajuda nesta série.
+- Ablação: nos modelos de ML, Selic e câmbio reduzem o erro em 11 de 12 combinações (1 a 4%), sem significância.
+- O mercado (Focus) erra 44% menos em 1 mês, com a vantagem de já ter visto metade do mês previsto; de 3 a 6 meses,
+  o Ridge + macro empata com ele (p ≥ 0,59).
 
 ## Principais achados da análise exploratória
 
@@ -63,6 +73,13 @@ Período: desde jan/2003, com o regime de metas de inflação já consolidado.
   mensal, e os modelos usam cada variável como uma coluna (com suas defasagens), então o formato largo já é o que a
   modelagem consome.
 
+## Expectativas do mercado (Focus)
+
+`data/raw/focus_ipca_mensal.csv`: mediana das expectativas para o IPCA de cada mês (`ExpectativaMercadoMensais`,
+`baseCalculo` 0), uma linha por data de pesquisa e mês de referência, desde dez/2014. Para a origem t do backtest
+usa-se a última pesquisa até o dia 15 de t+1, já depois da divulgação do IPCA de t (`previsoes_focus` em
+`src/avaliacao.py`).
+
 ## Como rodar
 
 Requer Python 3.14 (fixado em `.python-version`). Com o [uv](https://docs.astral.sh/uv/), que baixa essa versão
@@ -71,7 +88,7 @@ sozinho se ela não estiver instalada:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m src.coleta   # baixa do SGS e regrava data/raw/ (CSV + metadados)
+.venv/bin/python -m src.coleta   # baixa do SGS e do Focus e regrava data/raw/ (CSVs + metadados)
 
 # executa um notebook e grava as saídas e as figuras
 cd notebooks && ../.venv/bin/jupyter nbconvert --to notebook --execute --inplace 01_eda.ipynb

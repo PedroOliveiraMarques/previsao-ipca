@@ -13,22 +13,25 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.avaliacao import backtest
 from src.coleta import carregar_series
-from src.features import macro_defasadas
-from src.modelos import BASELINES, CLASSICOS
+from src.features import macro_defasadas, macro_estacionarias
+from src.modelos import BASELINES, CLASSICOS, ML
 
 ORIGEM = pd.Timestamp("2020-06-01")
+MODELOS = {**BASELINES, **CLASSICOS, **ML}
 
 
-@pytest.mark.parametrize("nome", list({**BASELINES, **CLASSICOS}))
+@pytest.mark.parametrize("nome", list(MODELOS))
 def test_previsao_nao_depende_do_futuro(nome):
-    modelo = {**BASELINES, **CLASSICOS}[nome]
+    modelo = MODELOS[nome]
+    # os clássicos recebem a macro defasada em 6 meses; os de ML, a macro até a origem
+    exogenas = macro_estacionarias if nome in ML else macro_defasadas
     df = carregar_series()
     alterado = df.copy()
     depois = alterado.index > ORIGEM
     alterado.loc[depois] = np.random.default_rng(0).normal(5, 3, size=(depois.sum(), df.shape[1]))
 
     def previsoes(dados):
-        p = backtest(dados["ipca"], modelo, X=macro_defasadas(dados), primeira_origem=ORIGEM, ultima_origem=ORIGEM)
+        p = backtest(dados["ipca"], modelo, X=exogenas(dados), primeira_origem=ORIGEM, ultima_origem=ORIGEM)
         return p.loc[p["origem"] == ORIGEM, "previsto"].to_numpy()
 
     np.testing.assert_allclose(previsoes(df), previsoes(alterado))

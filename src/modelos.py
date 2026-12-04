@@ -12,7 +12,13 @@ import warnings
 
 import numpy as np
 import pandas as pd
+from lightgbm import LGBMRegressor
+from sklearn.linear_model import RidgeCV
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from statsmodels.tools.sm_exceptions import ConvergenceWarning
+
+from src.features import tabela_direta
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
@@ -69,3 +75,60 @@ def sarimax(y: pd.Series, h: int, X=None, X_futuro=None) -> np.ndarray:
 
 BASELINES = {"Ingênuo": ingenuo, "Ingênuo sazonal": ingenuo_sazonal, "Média histórica": media_historica}
 CLASSICOS = {"ETS(A,N,A)": ets, "SARIMA": sarima, "SARIMAX (Selic + câmbio)": sarimax}
+
+
+# ── Modelos de ML (notebook 03) ──────────────────────────────────────────────
+# Estratégia direta: para cada horizonte k, um modelo próprio aprende a levar os
+# atributos da origem t (src/features.py) ao IPCA de t + k. Aqui ``X`` é a saída
+# de ``macro_estacionarias`` SEM defasagem extra: o modelo só usa X até a origem
+# (o backtest corta X em t) e ignora ``X_futuro``.
+#
+# Hiperparâmetros fixados antes do backtest, sem busca: com ~130 a 270 meses de
+# treino, escolher pelo erro do teste seria vazamento disfarçado.
+
+def _ridge():
+    # Atributos padronizados; a penalidade é escolhida por validação cruzada
+    # dentro do treino (leave-one-out eficiente do RidgeCV).
+    return make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-2, 4, 40)))
+
+
+def _lightgbm():
+    # Árvores rasas e muitas folhas mínimas: a amostra é pequena e ruidosa.
+    return LGBMRegressor(
+        n_estimators=300, learning_rate=0.03, num_leaves=8, max_depth=3, min_child_samples=15,
+        subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0,
+        random_state=0, n_jobs=1, verbose=-1,
+    )
+
+
+def _direto(fabrica, y, h, X=None):
+    previsoes = []
+    for k in range(1, h + 1):
+        atributos, alvo = tabela_direta(y, k, X)
+        treino = atributos.notna().all(axis=1) & alvo.notna()
+        estimador = fabrica().fit(atributos[treino], alvo[treino])
+        previsoes.append(estimador.predict(atributos.iloc[[-1]])[0])  # linha da origem
+    return np.array(previsoes)
+
+
+def ridge(y: pd.Series, h: int, X=None, X_futuro=None) -> np.ndarray:
+    """Regressão Ridge com defasagens do IPCA e mês do alvo."""
+    return _direto(_ridge, y, h)
+
+
+def ridge_macro(y: pd.Series, h: int, X=None, X_futuro=None) -> np.ndarray:
+    """Ridge com as defasagens de Selic e câmbio também."""
+    return _direto(_ridge, y, h, X)
+
+
+def lightgbm(y: pd.Series, h: int, X=None, X_futuro=None) -> np.ndarray:
+    """LightGBM com defasagens do IPCA e mês do alvo."""
+    return _direto(_lightgbm, y, h)
+
+
+def lightgbm_macro(y: pd.Series, h: int, X=None, X_futuro=None) -> np.ndarray:
+    """LightGBM com as defasagens de Selic e câmbio também."""
+    return _direto(_lightgbm, y, h, X)
+
+
+ML = {"Ridge": ridge, "Ridge + macro": ridge_macro, "LightGBM": lightgbm, "LightGBM + macro": lightgbm_macro}

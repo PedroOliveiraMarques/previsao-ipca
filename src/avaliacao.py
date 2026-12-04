@@ -45,7 +45,8 @@ def backtest(
         if X is None:
             previsto = modelo(y_treino, horizonte)
         else:
-            previsto = modelo(y_treino, horizonte, X.loc[:origem], X.loc[futuro])
+            # reindex: meses futuros sem valor conhecido ficam NaN (os modelos de ML usam só X até a origem)
+            previsto = modelo(y_treino, horizonte, X.loc[:origem], X.reindex(futuro))
         for h, (alvo, valor) in enumerate(zip(futuro, previsto), start=1):
             if alvo in y.index:
                 linhas.append((origem, alvo, h, float(valor), float(y.loc[alvo])))
@@ -109,3 +110,30 @@ def comparar_com(previsoes: pd.DataFrame, referencia: str, horizontes=HORIZONTES
                 "p-valor DM": p,
             })
     return pd.DataFrame(linhas).set_index(["modelo", "h"])
+
+
+DIA_PESQUISA_FOCUS = 15  # o IBGE divulga o IPCA de t entre os dias 8 e 12 de t+1
+
+
+def previsoes_focus(focus: pd.DataFrame, y: pd.Series, origens, horizonte: int = HORIZONTE_MAX,
+                    dia_limite: int = DIA_PESQUISA_FOCUS) -> pd.DataFrame:
+    """Previsões do mercado (mediana do Focus) no mesmo formato do ``backtest``.
+
+    Para a origem t, usa a última pesquisa publicada até o dia ``dia_limite``
+    de t+1 — já depois da divulgação do IPCA de t, como os modelos. Isso dá ao
+    Focus uma vantagem: na data da pesquisa, os analistas já viram metade do mês
+    t+1 (preços de combustível, alimentos, prévias semanais).
+    """
+    datas = focus["data_pesquisa"].drop_duplicates().sort_values()
+    linhas = []
+    for origem in origens:
+        limite = origem + pd.DateOffset(months=1, days=dia_limite - 1)
+        pesquisa = datas[datas <= limite].max()
+        retrato = focus[focus["data_pesquisa"] == pesquisa].set_index("mes_referencia")["mediana"]
+        for h in range(1, horizonte + 1):
+            alvo = origem + pd.DateOffset(months=h)
+            if alvo in y.index and alvo in retrato.index:
+                linhas.append((origem, alvo, h, float(retrato[alvo]), float(y.loc[alvo]), pesquisa))
+    previsoes = pd.DataFrame(linhas, columns=["origem", "alvo", "h", "previsto", "real", "data_pesquisa"])
+    previsoes["erro"] = previsoes["previsto"] - previsoes["real"]
+    return previsoes.assign(modelo="Focus (mercado)")

@@ -5,9 +5,17 @@
     "selic": 4390,
     "cambio": 3698
   },
-  "data_download": "2026-12-04T11:21:36-03:00",
+  "data_download": "2026-12-04T11:32:16-03:00",
   "periodo_inicio": "2003-01",
   "periodo_fim": "2026-10",
   "meses": 286,
-  "python_bcb": "0.4.0"
+  "python_bcb": "0.4.0",
+  "focus": {
+    "fonte": "Banco Central do Brasil — Expectativas de Mercado (Focus), ExpectativaMercadoMensais",
+    "indicador": "IPCA",
+    "estatistica": "mediana, baseCalculo 0",
+    "pesquisa_inicio": "2014-12-01",
+    "pesquisa_fim": "2026-11-27",
+    "linhas": 64441
+  }
 }

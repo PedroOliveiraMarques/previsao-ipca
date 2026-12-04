@@ -3,6 +3,8 @@ pandas==3.0.6
 matplotlib==3.11.2
 statsmodels==0.15.0
 scipy==1.18.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
 # Notebooks e testes
 ipykernel==7.4.0
 nbconvert==7.17.2

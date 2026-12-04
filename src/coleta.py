@@ -5,8 +5,11 @@ a cópia bruta em data/raw/ (CSV + metadados); os notebooks e o resto de src/
 só leem essa cópia com ``carregar_series()``, sem nunca chamar a API. Assim
 quem clonar o repositório trabalha exatamente com os mesmos números.
 
+Também baixa as expectativas do mercado para o IPCA mensal (pesquisa Focus),
+usadas no notebook 03 como referência externa: a previsão de quem vive disso.
+
 Uso:
-    python -m src.coleta    # baixa do SGS e regrava data/raw/
+    python -m src.coleta    # baixa do SGS e do Focus e regrava data/raw/
 """
 import json
 import time
@@ -15,7 +18,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pandas as pd
-from bcb import sgs
+from bcb import Expectativas, sgs
 from bcb.exceptions import SGSError
 
 # Código das séries no SGS (https://www3.bcb.gov.br/sgspub).
@@ -33,6 +36,9 @@ ESPERA_S = 10
 RAIZ = Path(__file__).resolve().parents[1]
 ARQUIVO_DADOS = RAIZ / "data" / "raw" / "series_bcb.csv"
 ARQUIVO_METADADOS = RAIZ / "data" / "raw" / "metadados.json"
+ARQUIVO_FOCUS = RAIZ / "data" / "raw" / "focus_ipca_mensal.csv"
+# O backtest começa com a origem 12/2014; a 1ª pesquisa Focus usada é de jan/2015.
+INICIO_FOCUS = "2014-12-01"
 
 
 def ultimo_mes_completo(df: pd.DataFrame, hoje: pd.Timestamp | None = None) -> pd.Timestamp:
@@ -70,8 +76,37 @@ def coleta_series(inicio: str = INICIO) -> pd.DataFrame:
     return df
 
 
-def salvar(df: pd.DataFrame) -> None:
-    """Grava o CSV bruto e os metadados da coleta em data/raw/."""
+def coleta_focus(inicio: str = INICIO_FOCUS) -> pd.DataFrame:
+    """Mediana das expectativas do Focus para o IPCA de cada mês.
+
+    Uma linha por (data da pesquisa, mês de referência). ``baseCalculo == 0``
+    é a estatística com todas as respostas válidas dos últimos 30 dias (a
+    divulgada no boletim; a base 1 usa só as dos últimos 5 dias úteis)."""
+    for tentativa in range(1, TENTATIVAS + 1):
+        try:
+            ep = Expectativas().get_endpoint("ExpectativaMercadoMensais")
+            focus = (ep.query()
+                     .filter(ep.Indicador == "IPCA", ep.Data >= inicio)
+                     .filter(ep.baseCalculo == 0)
+                     .select(ep.Data, ep.DataReferencia, ep.Mediana, ep.numeroRespondentes)
+                     .collect())
+            break
+        except Exception as erro:  # a API OData do BC também tem falhas passageiras
+            if tentativa == TENTATIVAS:
+                raise
+            print(f"Focus falhou ({erro}); nova tentativa em {ESPERA_S} s...")
+            time.sleep(ESPERA_S)
+    focus = pd.DataFrame({
+        "data_pesquisa": pd.to_datetime(focus["Data"]),
+        "mes_referencia": pd.to_datetime(focus["DataReferencia"], format="%m/%Y"),
+        "mediana": focus["Mediana"],
+        "respondentes": focus["numeroRespondentes"],
+    })
+    return focus.sort_values(["data_pesquisa", "mes_referencia"]).reset_index(drop=True)
+
+
+def salvar(df: pd.DataFrame, focus: pd.DataFrame | None = None) -> None:
+    """Grava os CSVs brutos e os metadados da coleta em data/raw/."""
     ARQUIVO_DADOS.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(ARQUIVO_DADOS, date_format="%Y-%m-%d")
     metadados = {
@@ -83,6 +118,15 @@ def salvar(df: pd.DataFrame) -> None:
         "meses": len(df),
         "python_bcb": version("python-bcb"),
     }
+    if focus is not None:
+        focus.to_csv(ARQUIVO_FOCUS, index=False, date_format="%Y-%m-%d")
+        metadados["focus"] = {
+            "fonte": "Banco Central do Brasil — Expectativas de Mercado (Focus), ExpectativaMercadoMensais",
+            "indicador": "IPCA", "estatistica": "mediana, baseCalculo 0",
+            "pesquisa_inicio": f"{focus['data_pesquisa'].min():%Y-%m-%d}",
+            "pesquisa_fim": f"{focus['data_pesquisa'].max():%Y-%m-%d}",
+            "linhas": len(focus),
+        }
     ARQUIVO_METADADOS.write_text(json.dumps(metadados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -94,9 +138,20 @@ def carregar_series() -> pd.DataFrame:
     return df.asfreq("MS")
 
 
+def carregar_focus() -> pd.DataFrame:
+    """Lê a cópia bruta das expectativas do Focus (não chama a API)."""
+    if not ARQUIVO_FOCUS.exists():
+        raise FileNotFoundError(f"{ARQUIVO_FOCUS} não existe — rode `python -m src.coleta` primeiro.")
+    return pd.read_csv(ARQUIVO_FOCUS, parse_dates=["data_pesquisa", "mes_referencia"])
+
+
 if __name__ == "__main__":
     df = coleta_series()
-    salvar(df)
+    focus = coleta_focus()
+    salvar(df, focus)
     print(f"{len(df)} meses, de {df.index.min():%m/%Y} a {df.index.max():%m/%Y}")
-    print(f"-> {ARQUIVO_DADOS.relative_to(RAIZ)} e {ARQUIVO_METADADOS.relative_to(RAIZ)}")
+    print(f"Focus: {len(focus):,} expectativas, pesquisas de {focus['data_pesquisa'].min():%d/%m/%Y} "
+          f"a {focus['data_pesquisa'].max():%d/%m/%Y}")
+    for arquivo in (ARQUIVO_DADOS, ARQUIVO_FOCUS, ARQUIVO_METADADOS):
+        print(f"-> {arquivo.relative_to(RAIZ)}")
     print(df.tail())
