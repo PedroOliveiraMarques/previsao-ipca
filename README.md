@@ -88,11 +88,14 @@ sozinho se ela não estiver instalada:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m src.coleta   # baixa do SGS e do Focus e regrava data/raw/ (CSVs + metadados)
 
-# executa um notebook e grava as saídas e as figuras
-cd notebooks && ../.venv/bin/jupyter nbconvert --to notebook --execute --inplace 01_eda.ipynb
+# refaz tudo a partir de data/raw/: executa os notebooks em ordem e regrava saídas, figuras e data/processed/
+.venv/bin/python -m src.pipeline                 # ~3,5 min; os números saem idênticos
+.venv/bin/python -m src.pipeline --baixar        # antes, baixa de novo do SGS e do Focus (muda os números)
+.venv/bin/python -m src.pipeline --notebooks 03_modelos_ml_backtest   # só um notebook
 
 # testes (inclui o de vazamento: nenhum modelo pode usar dados posteriores à origem)
 .venv/bin/python -m pytest -q tests
 ```
+
+Os testes rodam no GitHub Actions a cada push (`.github/workflows/testes.yml`).

@@ -1,0 +1,18 @@
+name: testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Ambiente (Python de .python-version)
+        run: |
+          uv venv .venv
+          uv pip install --python .venv/bin/python -r requirements.txt
+      - name: Testes (inclui o de vazamento)
+        run: .venv/bin/python -m pytest -q tests
