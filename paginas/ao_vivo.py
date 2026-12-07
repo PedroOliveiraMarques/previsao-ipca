@@ -27,7 +27,8 @@ avaliadas = avaliar(previsoes, y)
 c1, c2, c3 = st.columns(3)
 c1.metric("Meses com previsão registrada", previsoes["origem"].nunique())
 c2.metric("Último IPCA divulgado", f"{mes(y.index[-1])}: {num(y.iloc[-1], 2)}%")
-c3.metric("Previsões já conferidas", f"{avaliadas['alvo'].nunique()} meses")
+conferidos = avaliadas["alvo"].nunique()
+c3.metric("Previsões já conferidas", f"{conferidos} {'mês' if conferidos == 1 else 'meses'}")
 st.caption(f"Última verificação da rotina: {pd.Timestamp(status['ultima_atualizacao']):%d/%m/%Y %H:%M}.")
 
 # ── Desempenho até agora ─────────────────────────────────────────────────────
@@ -76,19 +77,38 @@ alvos = sorted(previsoes["alvo"].unique())
 alvo = st.select_slider("Mês previsto", options=alvos, value=alvos[0], format_func=mes)
 do_alvo = previsoes[previsoes["alvo"] == alvo]
 proprios = [m for m in MODELOS if m in set(do_alvo["modelo"]) and m not in BASELINES]
+observado = y.loc[alvo] if pd.Timestamp(alvo) in y.index else None
 fig = go.Figure()
-for nome in proprios:
-    serie = do_alvo[do_alvo["modelo"] == nome].sort_values("h", ascending=False)
-    e = estilo(nome)
-    fig.add_scatter(x=[f"{h} {'mês' if h == 1 else 'meses'} antes" for h in serie["h"]], y=serie["previsto"],
-                    name=nome, mode="lines+markers", line={"color": e["cor"], "dash": e["traco"], "width": 2},
-                    marker={"symbol": e["marcador"], "size": 9}, hovertemplate="%{y:.2f}%")
-if pd.Timestamp(alvo) in y.index:
-    fig.add_hline(y=y.loc[alvo], line={"color": "#0b0b0b", "dash": "dot", "width": 1.5},
-                  annotation_text=f"observado: {num(y.loc[alvo], 2)}%", annotation_position="top left")
-st.plotly_chart(layout(fig, f"Previsões para o IPCA de {mes(alvo)}", eixo_y="% ao mês"), width="stretch")
 if do_alvo["origem"].nunique() == 1:
-    st.caption("Por enquanto há só um registro para este mês; a cada IPCA divulgado entra mais um ponto.")
+    # Um registro só: compara os modelos entre si (pontos ordenados pelo valor previsto).
+    h = int(do_alvo["h"].iloc[0])
+    valores = do_alvo[do_alvo["modelo"].isin(proprios)].set_index("modelo")["previsto"].sort_values()
+    for nome, valor in valores.items():
+        e = estilo(nome)
+        fig.add_scatter(x=[valor], y=[nome], mode="markers+text", showlegend=False,
+                        marker={"symbol": e["marcador"], "size": 13, "color": e["cor"]},
+                        text=[f"{num(valor, 2)}%"], textposition="middle right", hovertemplate="%{x:.2f}%")
+    if observado is not None:
+        fig.add_vline(x=observado, line={"color": "#0b0b0b", "dash": "dot", "width": 1.5},
+                      annotation_text=f"observado: {num(observado, 2)}%")
+    fig.update_layout(hovermode="closest")
+    titulo = f"Previsões para o IPCA de {mes(alvo)}, feitas {h} {'mês' if h == 1 else 'meses'} antes"
+    st.plotly_chart(layout(fig, titulo, eixo_x="% ao mês", altura=380), width="stretch")
+    st.caption("Por enquanto há só um registro para este mês. A cada IPCA divulgado entra mais um, e o gráfico "
+               "passa a mostrar como cada modelo foi ajustando a previsão.")
+else:
+    for nome in proprios:
+        serie = do_alvo[do_alvo["modelo"] == nome].sort_values("h", ascending=False)
+        e = estilo(nome)
+        fig.add_scatter(x=serie["h"], y=serie["previsto"], name=nome, mode="lines+markers",
+                        line={"color": e["cor"], "dash": e["traco"], "width": 2},
+                        marker={"symbol": e["marcador"], "size": 9}, hovertemplate="%{y:.2f}%")
+    if observado is not None:
+        fig.add_hline(y=observado, line={"color": "#0b0b0b", "dash": "dot", "width": 1.5},
+                      annotation_text=f"observado: {num(observado, 2)}%", annotation_position="top left")
+    fig.update_xaxes(range=[6.3, 0.7], tickvals=list(range(6, 0, -1)))
+    st.plotly_chart(layout(fig, f"Previsões para o IPCA de {mes(alvo)}", eixo_x="meses de antecedência",
+                           eixo_y="% ao mês"), width="stretch")
 
 with st.expander("Todas as previsões registradas"):
     tabela = previsoes.assign(origem=previsoes["origem"].map(mes), alvo=previsoes["alvo"].map(mes),
