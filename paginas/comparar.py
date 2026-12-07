@@ -1,8 +1,10 @@
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from paginas.comum import (FOCUS, MODELOS, backtest, com_combinacao, estilo, filtrar_periodo, grafico_por_horizonte,
-                           layout, num, p_valor, pct, periodo, tabela_metricas)
+from paginas.comum import (FOCUS, MODELOS, adicionar_faixa, backtest, com_combinacao, com_intervalos, estilo,
+                           filtrar_periodo, grafico_por_horizonte, layout, num, p_valor, pct, periodo, tabela_metricas)
+from src.intervalos import avaliar_intervalos
 from src.avaliacao import HORIZONTE_MAX, comparar_com
 from src.resultados import alinhar, nome_combinacao
 
@@ -63,11 +65,21 @@ st.dataframe(destaque, width="stretch")
 
 # ── Previsto × real ──────────────────────────────────────────────────────────
 st.subheader("Previsto × observado")
-h = st.select_slider("Horizonte", options=list(range(1, HORIZONTE_MAX + 1)), value=1,
+e1, e2 = st.columns([3, 2])
+h = e1.select_slider("Horizonte", options=list(range(1, HORIZONTE_MAX + 1)), value=1,
                      format_func=lambda k: f"{k} {'mês' if k == 1 else 'meses'} à frente")
+com_faixa = e2.selectbox("Faixa de 80% de", ["nenhum", *modelos],
+                         index=min(len(modelos), 1 + next((i for i, m in enumerate(modelos)
+                                                            if m not in ("Ingênuo", "Média histórica")), 0)),
+                         help="Intervalo empírico: vem dos erros que o modelo cometeu antes de cada previsão.")
 do_h = previsoes[previsoes["h"] == h]
 real = do_h.drop_duplicates("alvo").set_index("alvo")["real"].sort_index()
 fig = go.Figure()
+intervalos = filtrar_periodo(com_intervalos(combinacao), anos)
+if com_faixa != "nenhum":
+    faixa = (intervalos[(intervalos["modelo"] == com_faixa) & (intervalos["h"] == h)]
+             .dropna(subset=["inf"]).set_index("alvo").sort_index())
+    adicionar_faixa(fig, faixa.index, faixa["inf"], faixa["sup"], com_faixa)
 fig.add_scatter(x=real.index, y=real.values, name="IPCA observado", line={"color": "#0b0b0b", "width": 2},
                 hovertemplate="%{y:.2f}%")
 for nome in modelos:
@@ -78,6 +90,26 @@ for nome in modelos:
 fig.add_hline(y=0, line={"color": "#a3a29d", "width": 0.8})
 st.plotly_chart(layout(fig, f"Previsões feitas {h} {'mês' if h == 1 else 'meses'} antes × IPCA observado",
                        eixo_y="% ao mês", altura=460), width="stretch")
+
+# ── Intervalos ───────────────────────────────────────────────────────────────
+st.subheader("A incerteza está bem medida?")
+st.markdown(
+    "Cada previsão tem um **intervalo de 80%**, calculado com os erros que o modelo cometeu no mesmo horizonte "
+    "antes daquela data. Se a incerteza está bem medida, o IPCA real cai dentro do intervalo em cerca de **80%** "
+    "dos meses. O *interval score* junta largura e acerto: penaliza intervalos largos e, mais ainda, o real fora "
+    "deles (quanto menor, melhor)."
+)
+calibracao = avaliar_intervalos(intervalos[intervalos["modelo"].isin(modelos) & (intervalos["h"] == h)],
+                                por=["modelo"]).reindex(modelos).dropna(subset=["n"])
+st.dataframe(pd.DataFrame({
+    "cobertura": calibracao["cobertura"].map(lambda c: f"{c:.0%}"),
+    "largura média (p.p.)": calibracao["largura"].map(num),
+    "interval score": calibracao["score"].map(num),
+    "meses avaliados": calibracao["n"].astype(int),
+}), width="stretch")
+st.caption("Os intervalos começam em 2017, quando cada modelo já tem 2 anos de erros conhecidos. Em 2020–23 todos "
+           "ficaram estreitos demais (a alta da inflação superou os erros vistos antes); em 2024–26, largos. "
+           "Detalhes no notebook 04.")
 
 # ── Erro por período ─────────────────────────────────────────────────────────
 st.subheader("Erro por período")

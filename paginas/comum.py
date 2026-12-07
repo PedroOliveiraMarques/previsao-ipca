@@ -11,7 +11,8 @@ import streamlit as st
 
 from src.avaliacao import metricas
 from src.coleta import ARQUIVO_METADADOS, carregar_series
-from src.ao_vivo import ARQUIVO_STATUS, carregar_registro, carregar_series_ao_vivo
+from src.ao_vivo import ARQUIVO_STATUS, avaliar, carregar_registro, carregar_series_ao_vivo
+from src.intervalos import intervalos_empiricos, limites_futuros
 from src.resultados import FOCUS, carregar_backtest, combinar
 
 # Ordem de exibição e estilo. Cor = família do modelo; tracejado = com Selic e câmbio.
@@ -75,6 +76,29 @@ def com_combinacao(modelos: tuple[str, ...]) -> pd.DataFrame:
     if len(modelos) < 2:
         return previsoes
     return pd.concat([previsoes, combinar(previsoes, modelos)], ignore_index=True)
+
+
+@st.cache_data
+def com_intervalos(modelos_combinacao: tuple[str, ...]) -> pd.DataFrame:
+    """Backtest (com a combinação, se houver) e intervalos empíricos de 80%."""
+    return intervalos_empiricos(com_combinacao(modelos_combinacao))
+
+
+@st.cache_data(ttl="1h")
+def futuras_com_intervalos() -> pd.DataFrame:
+    """Previsão mais recente com intervalo de 80%, a partir dos erros do
+    backtest e das previsões ao vivo já conferidas."""
+    conferidas = avaliar(registro(), series_ao_vivo()["ipca"])
+    return limites_futuros(futuras(), pd.concat([backtest(), conferidas], ignore_index=True))
+
+
+def adicionar_faixa(fig: go.Figure, x, inf, sup, nome: str) -> None:
+    """Faixa de 80% na cor do modelo, translúcida, atrás das linhas."""
+    cor = estilo(nome)["cor"].lstrip("#")
+    rgba = f"rgba({int(cor[0:2], 16)}, {int(cor[2:4], 16)}, {int(cor[4:6], 16)}, 0.18)"
+    x = list(x)
+    fig.add_scatter(x=x + x[::-1], y=list(sup) + list(inf)[::-1], fill="toself", fillcolor=rgba, mode="lines",
+                    line={"width": 0}, hoverinfo="skip", name=f"faixa de 80% — {nome}")
 
 
 def filtrar_periodo(previsoes: pd.DataFrame, anos: tuple[int, int]) -> pd.DataFrame:

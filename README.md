@@ -11,7 +11,9 @@ monte combinações e veja os modelos contra a expectativa do mercado.
 2. **Análise exploratória** (`notebooks/01_eda.ipynb`) ✅ — figuras em `reports/figures/`
 3. **Backtest, baselines e modelos clássicos** (`notebooks/02_baselines_classicos.ipynb`, `src/avaliacao.py`, `src/modelos.py`) ✅
 4. **Modelos de ML, ablação e comparação com o mercado** (`notebooks/03_modelos_ml_backtest.ipynb`) ✅
-5. **App** (`app.py`, páginas em `paginas/`) ✅ — resumo, comparação e combinação de modelos, ablação e modelos × mercado. Rodar com `.venv/bin/streamlit run app.py`; só lê os resultados de `data/processed/`, que o pipeline grava (inclusive a previsão dos próximos 6 meses).
+5. **Intervalos de previsão** (`notebooks/04_intervalos.ipynb`, `src/intervalos.py`) ✅ — intervalos empíricos de 80% para todos os modelos e sua calibração.
+6. **App** (`app.py`, páginas em `paginas/`) ✅ — resumo, comparação e combinação de modelos, intervalos, ablação, modelos × mercado e previsões ao vivo. Rodar com `.venv/bin/streamlit run app.py`; só lê `data/processed/` e `data/live/`.
+7. **Previsões ao vivo** (`src/ao_vivo.py`, `.github/workflows/atualizacao-mensal.yml`) ✅ — todo mês, quando o IBGE divulga o IPCA, uma GitHub Action registra as previsões dos 6 meses seguintes em `data/live/previsoes_registradas.csv` (só acréscimo). O estudo (`data/raw/` e notebooks) fica congelado em out/2026.
 
 ## Resultados (backtest jan/2015 a out/2026)
 
@@ -41,6 +43,10 @@ MAE em pontos percentuais:
 - Ablação: nos modelos de ML, Selic e câmbio reduzem o erro em 11 de 12 combinações (1 a 4%), sem significância.
 - O mercado (Focus) erra 44% menos em 1 mês, com a vantagem de já ter visto metade do mês previsto; de 3 a 6 meses,
   o Ridge + macro empata com ele (p ≥ 0,59).
+- **Intervalos de 80%** feitos com os erros passados de cada modelo cobrem de 73% a 77% dos meses — um pouco
+  estreitos, quase só por causa de 2020–23 (cobertura de 60–75%, contra 82–94% em 2024–26). O intervalo teórico do
+  SARIMA é otimista demais (63% em 1 mês). No interval score, o Ridge + macro é o melhor em 3 e 6 meses, à frente
+  até do Focus em 6.
 
 ## Principais achados da análise exploratória
 

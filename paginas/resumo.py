@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from paginas.comum import (BASELINES, FOCUS, MODELOS, backtest, estilo, futuras, layout, mes, metadados, num,
+from paginas.comum import (BASELINES, FOCUS, MODELOS, adicionar_faixa, backtest, estilo, futuras_com_intervalos, layout, mes, metadados, num,
                            pct, series, series_ao_vivo, status_ao_vivo, tabela_metricas)
 from src.avaliacao import HORIZONTES, comparar_com
 
@@ -64,17 +64,27 @@ st.markdown(f"""
 
 # ── Próximos meses ───────────────────────────────────────────────────────────
 st.subheader("Previsão para os próximos 6 meses")
-futuro = futuras()
+futuro = futuras_com_intervalos()
 y_vivo = series_ao_vivo()["ipca"]
 origem = futuro["origem"].max()
 disponiveis = [m for m in MODELOS if m in set(futuro["modelo"]) and m not in BASELINES]
-escolhidos = st.multiselect("Modelos", disponiveis, default=[m for m in ["SARIMA", "Ridge + macro", FOCUS]
+r1, r2 = st.columns([3, 2])
+escolhidos = r1.multiselect("Modelos", disponiveis, default=[m for m in ["SARIMA", "Ridge + macro", FOCUS]
                                                             if m in disponiveis])
+com_faixa = r2.selectbox("Faixa de 80% de", ["nenhum", *escolhidos],
+                         index=escolhidos.index("Ridge + macro") + 1 if "Ridge + macro" in escolhidos else 0,
+                         help="Intervalo empírico, a partir dos erros que o modelo cometeu no passado: "
+                              "em cerca de 80% dos meses o IPCA ficou dentro dele.")
 
 historico = y_vivo.loc[origem - pd.DateOffset(months=23):origem]
 fig = go.Figure()
 fig.add_scatter(x=historico.index, y=historico.values, name="IPCA observado", mode="lines+markers",
                 line={"color": "#0b0b0b", "width": 2}, marker={"size": 5}, hovertemplate="%{y:.2f}%")
+if com_faixa != "nenhum":
+    faixa = futuro[futuro["modelo"] == com_faixa].dropna(subset=["inf"]).set_index("alvo").sort_index()
+    ultimo = historico.iloc[-1]
+    adicionar_faixa(fig, [historico.index[-1], *faixa.index], [ultimo, *faixa["inf"]], [ultimo, *faixa["sup"]],
+                    com_faixa)
 for nome in escolhidos:
     serie = futuro[futuro["modelo"] == nome].set_index("alvo")["previsto"]
     serie = pd.concat([historico.iloc[-1:], serie])  # liga a previsão ao último valor observado
@@ -94,6 +104,10 @@ if escolhidos:
     tabela.columns = [mes(c) for c in tabela.columns]
     tabela["acumulado"] = acumulado
     st.dataframe(tabela.style.format(lambda v: num(v, 2) + "%"), width="stretch")
+    if com_faixa != "nenhum":
+        faixa = futuro[futuro["modelo"] == com_faixa].set_index("alvo").sort_index()
+        st.caption(f"Faixa de 80% do {com_faixa}: " + "; ".join(
+            f"{mes(alvo)} de {num(linha['inf'], 2)}% a {num(linha['sup'], 2)}%" for alvo, linha in faixa.iterrows()))
     if FOCUS in escolhidos:
         pesquisa = futuro.loc[futuro["modelo"] == FOCUS, "data_pesquisa"].iloc[0]
         st.caption(f"Focus: mediana da pesquisa de {pd.Timestamp(pesquisa):%d/%m/%Y}, a última até o dia 15 do mês "

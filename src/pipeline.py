@@ -19,7 +19,7 @@ from nbclient import NotebookClient
 from src import coleta
 
 PASTA_NOTEBOOKS = coleta.RAIZ / "notebooks"
-NOTEBOOKS = ["01_eda", "02_baselines_classicos", "03_modelos_ml_backtest"]  # o 03 lê resultados do 02
+NOTEBOOKS = ["01_eda", "02_baselines_classicos", "03_modelos_ml_backtest", "04_intervalos"]  # 03 e 04 leem resultados anteriores
 TEMPO_MAX_CELULA_S = 1800
 
 
