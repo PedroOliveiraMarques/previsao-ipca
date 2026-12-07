@@ -60,8 +60,9 @@ horizonte, e a diferença é estatisticamente significativa em **{significativas
 medidos em cerca de {previsoes['origem'].nunique()} previsões por horizonte, não se distinguem do acaso.
 
 O sinal existe — o Ridge dá peso ao câmbio de 4 e 7 meses antes do mês previsto, o repasse cambial que a teoria
-prevê —, mas é fraco perto do que o próprio passado do IPCA e a sazonalidade já explicam. Mude o período acima para
-ver se a conclusão se mantém em anos calmos e agitados.
+prevê —, mas é fraco perto do que o próprio passado do IPCA e a sazonalidade já explicam. E não é estável: nos
+testes da página *Robustez*, o pequeno ganho some com janela móvel de treino e vira perda quando o teste começa em
+2018. Mude o período acima para ver como a conclusão muda entre anos calmos e agitados.
 """)
 st.caption(f"Erro médio de referência (sem macro, {anos[0]}–{anos[1]}): " + "; ".join(
     f"{familia} {num(previsoes.loc[previsoes['modelo'] == sem, 'erro'].abs().mean())} p.p."

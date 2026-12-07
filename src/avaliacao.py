@@ -24,12 +24,16 @@ def backtest(
     primeira_origem: str = PRIMEIRA_ORIGEM,
     horizonte: int = HORIZONTE_MAX,
     ultima_origem: str | None = None,
+    janela: int | None = None,
 ) -> pd.DataFrame:
     """Previsões de ``modelo`` em todas as origens, uma linha por (origem, h).
 
     Colunas: origem, alvo (mês previsto), h, previsto, real. As origens vão de
     ``primeira_origem`` até o penúltimo mês da série (ou ``ultima_origem``); no
     fim da amostra, os horizontes cujo alvo ainda não aconteceu ficam de fora.
+
+    ``janela``: treina só com os últimos ``janela`` meses até a origem (janela
+    móvel) em vez de todo o histórico (janela expansiva, o padrão).
     """
     y = y.loc[inicio_treino:]
     if X is not None:
@@ -40,13 +44,13 @@ def backtest(
     origens = origens[origens < y.index[-1]]
     linhas = []
     for origem in origens:
-        y_treino = y.loc[:origem]
+        y_treino = y.loc[:origem] if janela is None else y.loc[:origem].iloc[-janela:]
         futuro = pd.date_range(origem, periods=horizonte + 1, freq="MS")[1:]
         if X is None:
             previsto = modelo(y_treino, horizonte)
         else:
             # reindex: meses futuros sem valor conhecido ficam NaN (os modelos de ML usam só X até a origem)
-            previsto = modelo(y_treino, horizonte, X.loc[:origem], X.reindex(futuro))
+            previsto = modelo(y_treino, horizonte, X.loc[y_treino.index[0]:origem], X.reindex(futuro))
         for h, (alvo, valor) in enumerate(zip(futuro, previsto), start=1):
             if alvo in y.index:
                 linhas.append((origem, alvo, h, float(valor), float(y.loc[alvo])))

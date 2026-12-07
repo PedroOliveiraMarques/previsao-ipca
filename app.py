@@ -28,6 +28,7 @@ paginas = st.navigation([
     st.Page("paginas/comparar.py", title="Comparar modelos", icon=":material/compare_arrows:"),
     st.Page("paginas/macro.py", title="Selic e câmbio ajudam?", icon=":material/currency_exchange:"),
     st.Page("paginas/mercado.py", title="Modelos × mercado", icon=":material/groups:"),
+    st.Page("paginas/robustez.py", title="Robustez", icon=":material/verified:"),
     st.Page("paginas/ao_vivo.py", title="Previsões ao vivo", icon=":material/sensors:"),
 ])
 st.sidebar.caption(

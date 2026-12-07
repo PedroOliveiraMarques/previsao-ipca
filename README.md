@@ -12,6 +12,8 @@ monte combinações e veja os modelos contra a expectativa do mercado.
 3. **Backtest, baselines e modelos clássicos** (`notebooks/02_baselines_classicos.ipynb`, `src/avaliacao.py`, `src/modelos.py`) ✅
 4. **Modelos de ML, ablação e comparação com o mercado** (`notebooks/03_modelos_ml_backtest.ipynb`) ✅
 5. **Intervalos de previsão** (`notebooks/04_intervalos.ipynb`, `src/intervalos.py`) ✅ — intervalos empíricos de 80% para todos os modelos e sua calibração.
+   - **Robustez** (`notebooks/05_robustez.ipynb`, `src/robustez.py`) ✅ — as conclusões em 7 cenários alternativos (janela móvel, outro período de treino e de teste, outros hiperparâmetros).
+   - **IPCA em 12 meses** (`notebooks/06_ipca_12_meses.ipynb`, `src/acumulado.py`) ✅ — previsões mensais convertidas no acumulado em 12 meses e comparadas à meta.
 6. **App** (`app.py`, páginas em `paginas/`) ✅ — resumo, comparação e combinação de modelos, intervalos, ablação, modelos × mercado e previsões ao vivo. Rodar com `.venv/bin/streamlit run app.py`; só lê `data/processed/` e `data/live/`.
 7. **Previsões ao vivo** (`src/ao_vivo.py`, `.github/workflows/atualizacao-mensal.yml`) ✅ — todo mês, quando o IBGE divulga o IPCA, uma GitHub Action registra as previsões dos 6 meses seguintes em `data/live/previsoes_registradas.csv` (só acréscimo). O estudo (`data/raw/` e notebooks) fica congelado em out/2026.
 
@@ -38,15 +40,22 @@ MAE em pontos percentuais:
 - Em 3 e 6 meses, o baseline mais difícil é a média histórica: o SARIMA a bate em 3 meses (−8%, p = 0,02), mas
   não em 6 (−2,5%, p = 0,38).
 - Selic e câmbio, defasados em 6 meses para não haver vazamento, não melhoraram o SARIMA.
-- O **Ridge + Selic e câmbio** tem o menor erro em todos os horizontes, mas empata com o SARIMA (diferenças de 1 a 3%,
-  p ≥ 0,29). O LightGBM, com os mesmos atributos, erra mais que o Ridge: a não linearidade não ajuda nesta série.
-- Ablação: nos modelos de ML, Selic e câmbio reduzem o erro em 11 de 12 combinações (1 a 4%), sem significância.
+- O **Ridge + Selic e câmbio** tem o menor erro em todos os horizontes, mas **empata com o SARIMA** (diferenças de 1
+  a 3%, p ≥ 0,29) — e, nos testes de robustez, o SARIMA passa à frente com janela móvel ou treino desde 2008. O
+  LightGBM, com os mesmos atributos, erra mais que o Ridge em todos os cenários e hiperparâmetros testados: a não
+  linearidade não ajuda nesta série.
+- Ablação: nos modelos de ML, Selic e câmbio reduzem o erro em 11 de 12 combinações (1 a 4%), sem significância — e
+  o ganho não é estável: some com janela móvel e vira perda com teste a partir de 2018. **Não há evidência de que
+  Selic e câmbio ajudem a prever o IPCA mensal.**
 - O mercado (Focus) erra 44% menos em 1 mês, com a vantagem de já ter visto metade do mês previsto; de 3 a 6 meses,
   o Ridge + macro empata com ele (p ≥ 0,59).
 - **Intervalos de 80%** feitos com os erros passados de cada modelo cobrem de 73% a 77% dos meses — um pouco
   estreitos, quase só por causa de 2020–23 (cobertura de 60–75%, contra 82–94% em 2024–26). O intervalo teórico do
   SARIMA é otimista demais (63% em 1 mês). No interval score, o Ridge + macro é o melhor em 3 e 6 meses, à frente
   até do Focus em 6.
+- **IPCA em 12 meses:** o mercado fica à frente em todos os horizontes (1,12 contra 1,18 p.p. do Ridge + macro em 6
+  meses), porque o primeiro mês, onde ele tem vantagem de informação, entra em todas as somas. Ninguém — modelos nem
+  Focus — antecipou a alta de 2021–22 com 6 meses de antecedência.
 
 ## Principais achados da análise exploratória
 

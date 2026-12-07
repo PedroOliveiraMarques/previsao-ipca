@@ -92,13 +92,16 @@ def _ridge():
     return make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-2, 4, 40)))
 
 
-def _lightgbm():
-    # Árvores rasas e muitas folhas mínimas: a amostra é pequena e ruidosa.
-    return LGBMRegressor(
-        n_estimators=300, learning_rate=0.03, num_leaves=8, max_depth=3, min_child_samples=15,
-        subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0,
-        random_state=0, n_jobs=1, verbose=-1,
-    )
+# Árvores rasas e muitas folhas mínimas: a amostra é pequena e ruidosa.
+PARAMETROS_LIGHTGBM = dict(
+    n_estimators=300, learning_rate=0.03, num_leaves=8, max_depth=3, min_child_samples=15,
+    subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0,
+    random_state=0, n_jobs=1, verbose=-1,
+)
+
+
+def _lightgbm(**ajustes):
+    return LGBMRegressor(**{**PARAMETROS_LIGHTGBM, **ajustes})
 
 
 def _direto(fabrica, y, h, X=None):
@@ -129,6 +132,13 @@ def lightgbm(y: pd.Series, h: int, X=None, X_futuro=None) -> np.ndarray:
 def lightgbm_macro(y: pd.Series, h: int, X=None, X_futuro=None) -> np.ndarray:
     """LightGBM com as defasagens de Selic e câmbio também."""
     return _direto(_lightgbm, y, h, X)
+
+
+def criar_lightgbm(com_macro: bool, **ajustes):
+    """LightGBM com hiperparâmetros alterados (teste de sensibilidade)."""
+    def modelo(y, h, X=None, X_futuro=None):
+        return _direto(lambda: _lightgbm(**ajustes), y, h, X if com_macro else None)
+    return modelo
 
 
 ML = {"Ridge": ridge, "Ridge + macro": ridge_macro, "LightGBM": lightgbm, "LightGBM + macro": lightgbm_macro}

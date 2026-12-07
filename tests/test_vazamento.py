@@ -35,3 +35,17 @@ def test_previsao_nao_depende_do_futuro(nome):
         return p.loc[p["origem"] == ORIGEM, "previsto"].to_numpy()
 
     np.testing.assert_allclose(previsoes(df), previsoes(alterado))
+
+
+def test_janela_movel_treina_so_com_os_ultimos_meses():
+    vistos = []
+
+    def espiao(y, h, X=None, X_futuro=None):
+        vistos.append((y.index[0], y.index[-1], len(y), None if X is None else (X.index[0], X.index[-1])))
+        return np.zeros(h)
+
+    df = carregar_series()
+    backtest(df["ipca"], espiao, X=macro_defasadas(df), primeira_origem=ORIGEM, ultima_origem=ORIGEM, janela=120)
+    inicio, fim, n, (x_inicio, x_fim) = vistos[0]
+    assert (n, fim) == (120, ORIGEM)
+    assert (x_inicio, x_fim) == (inicio, fim)  # X no mesmo período de y
