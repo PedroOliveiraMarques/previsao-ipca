@@ -14,8 +14,17 @@
     "fonte": "Banco Central do Brasil — Expectativas de Mercado (Focus), ExpectativaMercadoMensais",
     "indicador": "IPCA",
     "estatistica": "mediana, baseCalculo 0",
-    "pesquisa_inicio": "2014-12-01",
-    "pesquisa_fim": "2026-11-27",
-    "linhas": 64441
+    "pesquisa_inicio": "2003-01-02",
+    "pesquisa_fim": "2026-12-04",
+    "linhas": 111140,
+    "data_download": "2026-12-07T09:42:58-03:00"
+  },
+  "ipca15": {
+    "fonte": "Banco Central do Brasil — SGS",
+    "serie": 7478,
+    "data_download": "2026-12-07T09:42:58-03:00",
+    "periodo_inicio": "2003-01",
+    "periodo_fim": "2026-10",
+    "meses": 286
   }
 }

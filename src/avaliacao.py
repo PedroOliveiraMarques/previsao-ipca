@@ -38,7 +38,8 @@ def backtest(
     y = y.loc[inicio_treino:]
     if X is not None:
         X = X.loc[inicio_treino:]
-        if X.loc[y.index].isna().any().any():
+        # o último mês nunca é origem (não há alvo depois dele), então pode faltar X nele
+        if X.reindex(y.index[:-1]).isna().any().any():
             raise ValueError("X tem valores faltando no período de treino — ajuste inicio_treino.")
     origens = y.loc[primeira_origem:ultima_origem].index
     origens = origens[origens < y.index[-1]]

@@ -70,3 +70,35 @@ if "2020–23" in por_periodo.index and h >= 3:
         f"{melhor}, {num(por_periodo.loc['2020–23', melhor])} p.p.: na alta da inflação pós-pandemia, os economistas "
         "também foram surpreendidos."
     )
+
+st.subheader("E com a mesma informação do mercado?")
+
+
+@st.cache_data
+def hibridos():
+    import pandas as pd
+    from src.resultados import PROCESSADOS
+    return pd.read_csv(PROCESSADOS / "backtest_hibridos.csv", parse_dates=["origem", "alvo"])
+
+
+DEGRAUS = [("Só o IPCA passado<br>(SARIMA, dia 15)", "SARIMA", "#e87ba4"),
+           ("+ IPCA-15 do mês<br>(Ridge, dia 28)", "Ridge + IPCA-15 (dia 28)", "#7b5cd6"),
+           ("Mercado no dia 15<br>(Focus)", "Focus (dia 15)", "#52514e"),
+           ("Mercado no dia 28<br>(Focus, com o IPCA-15)", "Focus (dia 28)", "#0b0b0b"),
+           ("Modelo + IPCA-15 + mercado<br>(Ridge, dia 28)", "Ridge + IPCA-15 + Focus (dia 28)", "#2a78d6")]
+um_mes = alinhar(hibridos().query("h == 1"), [m for _, m, _ in DEGRAUS])
+mae_1 = um_mes.groupby("modelo")["erro"].apply(lambda e: e.abs().mean())
+fig = go.Figure(go.Bar(x=[r for r, _, _ in DEGRAUS], y=[mae_1[m] for _, m, _ in DEGRAUS],
+                       marker_color=[c for _, _, c in DEGRAUS], text=[num(mae_1[m]) for _, m, _ in DEGRAUS],
+                       textposition="outside", hovertemplate="%{y:.3f} p.p.<extra></extra>"))
+fig.update_layout(showlegend=False)
+st.plotly_chart(layout(fig, "Erro em 1 mês conforme chega informação", eixo_y="MAE em 1 mês (p.p.)"),
+                width="stretch")
+st.markdown("""
+A vantagem do Focus em 1 mês vem da informação, não do método. A prévia do IBGE (**IPCA-15**, divulgada por volta
+do dia 25) cobre metade do mês previsto. Com ela, o erro do modelo cai quase pela metade e chega ao nível do Focus
+do dia 15. Mas no fim do mês o mercado também já viu a prévia, e o modelo que junta IPCA-15 e Focus só **empata**
+com ele (diferença não significativa). E pôr o Focus como variável no dia 15 também não ajuda: o modelo não
+acrescenta nada ao que o mercado já sabe.
+""")
+st.caption("Backtest de 12/2014 a 09/2026, mesmas origens dos outros modelos. Detalhes no notebook 07.")

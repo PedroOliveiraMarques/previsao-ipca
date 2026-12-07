@@ -70,9 +70,22 @@ def mes_alvo(indice: pd.DatetimeIndex, k: int) -> pd.DataFrame:
     return pd.DataFrame({f"mes_{m:02d}": (meses == m).astype(float) for m in range(1, 13)}, index=indice)
 
 
-def tabela_direta(y: pd.Series, k: int, macro: pd.DataFrame | None = None):
+def extras_do_horizonte(extras: pd.DataFrame, k: int, indice: pd.DatetimeIndex) -> pd.DataFrame:
+    """Das variáveis "por horizonte" (colunas ``<nome>_h<k>``, uma linha por
+    origem), pega as do horizonte k e tira o sufixo. Ex.: ``focus_h3`` é a
+    expectativa do Focus, na data da origem, para o IPCA de 3 meses depois."""
+    sufixo = f"_h{k}"
+    colunas = [c for c in extras.columns if c.endswith(sufixo)]
+    return extras[colunas].rename(columns=lambda c: c[: -len(sufixo)]).reindex(indice)
+
+
+def tabela_direta(y: pd.Series, k: int, macro: pd.DataFrame | None = None, extras: pd.DataFrame | None = None):
     """Estratégia direta: um modelo por horizonte k. Devolve (atributos de
-    todas as origens, alvo y[t + k]) — o alvo é NaN nas k últimas origens."""
+    todas as origens, alvo y[t + k]) — o alvo é NaN nas k últimas origens.
+
+    ``extras``: variáveis por horizonte (ver ``extras_do_horizonte``)."""
     atributos = atributos_origem(y, macro)
-    atributos = pd.concat([atributos, mes_alvo(atributos.index, k)], axis=1)
-    return atributos, y.shift(-k).rename("alvo")
+    partes = [atributos, mes_alvo(atributos.index, k)]
+    if extras is not None:
+        partes.append(extras_do_horizonte(extras, k, atributos.index))
+    return pd.concat(partes, axis=1), y.shift(-k).rename("alvo")

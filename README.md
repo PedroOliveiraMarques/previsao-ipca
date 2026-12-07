@@ -14,6 +14,7 @@ monte combinações e veja os modelos contra a expectativa do mercado.
 5. **Intervalos de previsão** (`notebooks/04_intervalos.ipynb`, `src/intervalos.py`) ✅ — intervalos empíricos de 80% para todos os modelos e sua calibração.
    - **Robustez** (`notebooks/05_robustez.ipynb`, `src/robustez.py`) ✅ — as conclusões em 7 cenários alternativos (janela móvel, outro período de treino e de teste, outros hiperparâmetros).
    - **IPCA em 12 meses** (`notebooks/06_ipca_12_meses.ipynb`, `src/acumulado.py`) ✅ — previsões mensais convertidas no acumulado em 12 meses e comparadas à meta.
+   - **Modelos híbridos** (`notebooks/07_hibridos.ipynb`, `src/hibridos.py`) ✅ — Focus e IPCA-15 (prévia do IBGE) como variáveis, respeitando a data em que cada informação sai.
 6. **App** (`app.py`, páginas em `paginas/`) ✅ — resumo, comparação e combinação de modelos, intervalos, ablação, modelos × mercado e previsões ao vivo. Rodar com `.venv/bin/streamlit run app.py`; só lê `data/processed/` e `data/live/`.
 7. **Previsões ao vivo** (`src/ao_vivo.py`, `.github/workflows/atualizacao-mensal.yml`) ✅ — todo mês, quando o IBGE divulga o IPCA, uma GitHub Action registra as previsões dos 6 meses seguintes em `data/live/previsoes_registradas.csv` (só acréscimo). O estudo (`data/raw/` e notebooks) fica congelado em out/2026.
 
@@ -56,6 +57,10 @@ MAE em pontos percentuais:
 - **IPCA em 12 meses:** o mercado fica à frente em todos os horizontes (1,12 contra 1,18 p.p. do Ridge + macro em 6
   meses), porque o primeiro mês, onde ele tem vantagem de informação, entra em todas as somas. Ninguém — modelos nem
   Focus — antecipou a alta de 2021–22 com 6 meses de antecedência.
+- **Modelos híbridos:** a vantagem do Focus em 1 mês é informação, não método. Com o IPCA-15 do mês (que sai por
+  volta do dia 25), o erro do Ridge em 1 mês cai de 0,26 para 0,145 p.p., o nível do Focus no dia 15. Mas no fim do
+  mês o mercado também já viu a prévia: Ridge com IPCA-15 + Focus empata com ele (0,093 contra 0,094 p.p.; p = 0,89).
+  Nenhuma combinação de modelo e mercado bate o Focus de forma significativa.
 
 ## Principais achados da análise exploratória
 

@@ -104,10 +104,10 @@ def _lightgbm(**ajustes):
     return LGBMRegressor(**{**PARAMETROS_LIGHTGBM, **ajustes})
 
 
-def _direto(fabrica, y, h, X=None):
+def _direto(fabrica, y, h, X=None, extras=None):
     previsoes = []
     for k in range(1, h + 1):
-        atributos, alvo = tabela_direta(y, k, X)
+        atributos, alvo = tabela_direta(y, k, X, extras)
         treino = atributos.notna().all(axis=1) & alvo.notna()
         estimador = fabrica().fit(atributos[treino], alvo[treino])
         previsoes.append(estimador.predict(atributos.iloc[[-1]])[0])  # linha da origem
