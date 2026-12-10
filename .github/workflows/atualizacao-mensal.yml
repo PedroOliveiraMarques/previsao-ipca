@@ -1,11 +1,12 @@
 name: atualizacao-mensal
 
 # O IBGE divulga o IPCA entre os dias 8 e 12 do mês seguinte. A rotina roda
-# todo dia de 8 a 16, ao meio-dia de Brasília; só faz algo no primeiro dia em
+# todo dia de 8 a 16, às 12h37 de Brasília (minuto quebrado: em hora cheia a
+# fila do GitHub atrasa a execução em até 14 h); só faz algo no primeiro dia em
 # que houver um mês novo (nos outros, `src.ao_vivo` diz "sem novidade").
 on:
   schedule:
-    - cron: "0 15 8-16 * *"
+    - cron: "37 15 8-16 * *"
   workflow_dispatch:  # para rodar à mão pela aba Actions
 
 permissions:
