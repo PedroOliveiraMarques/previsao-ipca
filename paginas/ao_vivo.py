@@ -67,6 +67,9 @@ else:
         fig.add_scatter(x=serie.index, y=serie.values, name=nome, mode="lines+markers",
                         line={"color": e["cor"], "dash": e["traco"], "width": 2},
                         marker={"symbol": e["marcador"], "size": 9}, hovertemplate="%{y:.2f}%")
+    # eixo em meses: com um mês só, o Plotly escolheria marcas de milissegundos
+    fig.update_xaxes(tickformat="%m/%Y", dtick="M1",
+                     range=[real.index.min() - pd.Timedelta(days=20), real.index.max() + pd.Timedelta(days=20)])
     st.plotly_chart(layout(fig, "Previsão feita 1 mês antes × IPCA observado", eixo_y="% ao mês"), width="stretch")
 
 # ── Como a previsão de um mês evoluiu ────────────────────────────────────────
